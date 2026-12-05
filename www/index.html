@@ -171,28 +171,35 @@ function schedule(){
   if(!LN)return;
   LN.checkPermissions().then(function(p){return p.display==="granted"?p:LN.requestPermissions()}).then(function(p){
     if(p.display!=="granted")return;
-    return LN.getPending().then(function(r){return r.notifications.length?LN.cancel({notifications:r.notifications.map(function(n){return{id:n.id}})}):null}).then(function(){
+    var ex=LN.checkExactNotificationSetting?LN.checkExactNotificationSetting().catch(function(){return null}):Promise.resolve(null);
+    return ex.then(function(r){
+      if(r&&r.exact_alarm==="denied"&&!localStorage.getItem("dela.exactAsked")){
+        try{localStorage.setItem("dela.exactAsked","1")}catch(e){}
+        if(LN.changeExactNotificationSetting)LN.changeExactNotificationSetting().catch(function(){});
+      }
+    }).then(function(){
+      return LN.createChannel({id:"reminders",name:"Напоминания",description:"Напоминания о задачах",importance:5,visibility:1,vibration:true,sound:null}).catch(function(){});
+    }).then(function(){return LN.getPending()}).then(function(r){return r.notifications.length?LN.cancel({notifications:r.notifications.map(function(n){return{id:n.id}})}):null}).then(function(){
       var now=new Date(),list=[];
       S.tasks.forEach(function(t){
         if(t.done||!t.date)return;
         var hm=(t.time||"09:00").split(":"),h=+hm[0],mi=+hm[1];
         var at=new Date(parse(t.date));at.setHours(h,mi,0,0);
-        var base={title:t.title,body:t.time?"Сейчас "+t.time:"Напоминание на сегодня",schedule:null,smallIcon:"ic_stat_icon_config_sample"};
+        var body=t.time?"Сейчас "+t.time:"Напоминание на сегодня";
         if(t.repeat==="weekdays"){
-          for(var wd=2;wd<=6;wd++){list.push({id:nid(t.id,wd),title:t.title,body:base.body,schedule:{on:{weekday:wd,hour:h,minute:mi},allowWhileIdle:true}})}
+          for(var wd=2;wd<=6;wd++){list.push({id:nid(t.id,wd),title:t.title,body:body,channelId:"reminders",schedule:{on:{weekday:wd,hour:h,minute:mi},allowWhileIdle:true}})}
         }else if(at>now){
           var sch={at:at,allowWhileIdle:true};
           if(t.repeat==="daily")sch.every="day";
           else if(t.repeat==="weekly")sch.every="week";
           else if(t.repeat==="monthly")sch.every="month";
-          list.push({id:nid(t.id,0),title:t.title,body:base.body,schedule:sch});
+          list.push({id:nid(t.id,0),title:t.title,body:body,channelId:"reminders",schedule:sch});
         }
       });
       return list.length?LN.schedule({notifications:list}):null;
     });
   }).catch(function(){});
 }
-
 var ICON={
   plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
