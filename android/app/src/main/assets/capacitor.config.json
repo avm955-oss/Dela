@@ -1,0 +1,8 @@
+{
+	"appId": "com.example.dela",
+	"appName": "Дела",
+	"webDir": "www",
+	"android": {
+		"allowMixedContent": false
+	}
+}
